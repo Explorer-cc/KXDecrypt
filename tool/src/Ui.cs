@@ -1,7 +1,6 @@
-// KXDecrypt 界面：队列、整体进度、日志。
+// KXDecrypt 界面：队列、整体进度、日志。布局全部走 Dock/Anchor，适应任意尺寸与 DPI。
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Threading;
@@ -9,55 +8,124 @@ using System.Windows.Forms;
 
 class MainForm : Form
 {
+    readonly TableLayoutPanel root = new TableLayoutPanel();
+    readonly SplitContainer split = new SplitContainer();
     readonly ListView list = new ListView();
-    readonly ProgressBar bar = new ProgressBar();
     readonly TextBox log = new TextBox();
     readonly TextBox outDir = new TextBox();
-    readonly Label status = new Label(), lblPct = new Label();
+    readonly Label status = new Label();
+    readonly Label lblPct = new Label();
+    readonly Label ver = new Label();
     readonly CheckBox force = new CheckBox();
-    readonly Button start = new Button(), stop = new Button(), add = new Button(), del = new Button(), clear = new Button();
+    readonly Button start = new Button(), stop = new Button(), add = new Button(), del = new Button(), clear = new Button(), browse = new Button();
+    readonly ProgressBar bar = new ProgressBar();
+    readonly FlowLayoutPanel tools = new FlowLayoutPanel();
     Thread worker;
     volatile bool running;
     int fileTotal = 1, fileIndex;
+    readonly bool auto;
 
     public MainForm(string[] initial)
     {
         Text = "KXDecrypt " + Program.Ver + " — DRM PDF 导出";
-        ClientSize = new Size(724, 536);
-        MinimumSize = new Size(600, 420);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(800, 560);
+        MinimumSize = new Size(560, 420);
         StartPosition = FormStartPosition.CenterScreen;
         try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
         Font = new Font("Microsoft YaHei UI", 9f);
 
-        var tip = new Label { Text = "把 PDF 拖进窗口，或点“添加文件”。输出默认在源文件旁。", Left = 12, Top = 10, Width = 660, Height = 18 };
-        add.Text = "添加文件"; add.Left = 12; add.Top = 34; add.Width = 84; add.Height = 26;
-        del.Text = "移除选中"; del.Left = 102; del.Top = 34; del.Width = 84; del.Height = 26;
-        clear.Text = "清空"; clear.Left = 192; clear.Top = 34; clear.Width = 60; clear.Height = 26;
-        force.Text = "覆盖已有";
-        force.Left = 262; force.Top = 38; force.Width = 84; force.Height = 20;
-        var lblOut = new Label { Text = "输出到", Left = 352, Top = 38, Width = 44, Height = 18 };
-        outDir.Left = 400; outDir.Top = 36; outDir.Width = 268; outDir.Height = 22;
-        var browse = new Button { Text = "…", Left = 674, Top = 35, Width = 38, Height = 24 };
+        root.Dock = DockStyle.Fill;
+        root.Padding = new Padding(10, 8, 10, 8);
+        root.ColumnCount = 1;
+        root.RowCount = 6;
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 提示
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 工具行
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 进度行
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 状态行
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f)); // 列表/日志
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 按钮行
 
-        list.Left = 12; list.Top = 68; list.Width = 700; list.Height = 220;
-        list.View = View.Details; list.FullRowSelect = true; list.MultiSelect = true;
-        list.Columns.Add("文件", 580);
-        list.Columns.Add("状态", 110);
+        var tip = new Label { Text = "把 PDF 拖进窗口，或点“添加文件”。输出默认在源文件旁。", Dock = DockStyle.Fill, AutoEllipsis = true };
+        tip.Margin = new Padding(0, 0, 0, 6);
+        root.Controls.Add(tip, 0, 0);
 
-        lblPct.Left = 12; lblPct.Top = 294; lblPct.Width = 64; lblPct.Height = 20;
-        lblPct.Text = "0%"; lblPct.Font = new Font("Consolas", 10f, FontStyle.Bold); lblPct.TextAlign = ContentAlignment.MiddleLeft;
-        bar.Left = 78; bar.Top = 296; bar.Width = 634; bar.Height = 16; bar.Maximum = 100; bar.Style = ProgressBarStyle.Continuous;
-        status.Left = 12; status.Top = 316; status.Width = 500; status.Height = 18; status.Text = "就绪";
-        var ver = new Label { Text = Program.Ver, Left = 676, Top = 316, Width = 36, Height = 18, ForeColor = Color.Gray, TextAlign = ContentAlignment.MiddleRight };
+        // 工具行：可换行，窄窗时自动折行
+        tools.Dock = DockStyle.Fill; tools.AutoSize = true; tools.WrapContents = false; tools.Margin = new Padding(0, 0, 0, 6);
+        add.Text = "添加文件"; add.Width = 84;
+        del.Text = "移除选中"; del.Width = 84;
+        clear.Text = "清空"; clear.Width = 60;
+        force.Text = "覆盖已有"; force.AutoSize = true; force.Margin = new Padding(3, 6, 6, 3);
+        var lblOut = new Label { Text = "输出到", AutoSize = true, Margin = new Padding(6, 6, 0, 3) };
+        outDir.Width = 200; outDir.MinimumSize = new Size(130, 0); outDir.Margin = new Padding(2, 3, 0, 3);
+        browse.Text = "…"; browse.Width = 34; browse.Margin = new Padding(4, 3, 0, 3);
+        tools.Controls.Add(add); tools.Controls.Add(del); tools.Controls.Add(clear);
+        tools.Controls.Add(force); tools.Controls.Add(lblOut); tools.Controls.Add(outDir); tools.Controls.Add(browse);
+        root.Controls.Add(tools, 0, 1);
 
-        log.Left = 12; log.Top = 338; log.Width = 700; log.Height = 156;
-        log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical;
+        // 进度行：百分比 + 条
+        var prog = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 2, 0, 2) };
+        prog.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        prog.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        lblPct.Text = "0%"; lblPct.Width = 52; lblPct.Height = 18;
+        lblPct.Font = new Font("Consolas", 10f, FontStyle.Bold);
+        lblPct.TextAlign = ContentAlignment.MiddleLeft;
+        bar.Anchor = AnchorStyles.Left | AnchorStyles.Right; bar.Height = 16; bar.Maximum = 100; bar.Style = ProgressBarStyle.Continuous; bar.Margin = new Padding(4, 4, 0, 4);
+        prog.Controls.Add(lblPct, 0, 0);
+        prog.Controls.Add(bar, 1, 0);
+        root.Controls.Add(prog, 0, 2);
+
+        // 状态行：状态 + 版本
+        var statRow = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 0, 0, 4) };
+        statRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+        statRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        status.Text = "就绪"; status.Dock = DockStyle.Fill; status.AutoEllipsis = true;
+        ver.Text = Program.Ver; ver.AutoSize = true; ver.ForeColor = Color.Gray; ver.Anchor = AnchorStyles.Right;
+        statRow.Controls.Add(status, 0, 0);
+        statRow.Controls.Add(ver, 1, 0);
+        root.Controls.Add(statRow, 0, 3);
+
+        // 列表 / 日志分割
+        split.Dock = DockStyle.Fill;
+        split.Orientation = Orientation.Horizontal;
+        split.Panel1MinSize = 90;
+        split.Panel2MinSize = 60;
+        split.Margin = new Padding(0, 0, 0, 6);
+        list.Dock = DockStyle.Fill; list.View = View.Details; list.FullRowSelect = true; list.MultiSelect = true;
+        list.Columns.Add("文件", 560);
+        list.Columns.Add("状态", 84);
+        list.Layout += delegate { if (IsHandleCreated) BeginInvoke(new Action(FitCols)); };
+        Resize += delegate { if (IsHandleCreated) BeginInvoke(new Action(FitCols)); };
+        log.Dock = DockStyle.Fill; log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical;
         log.BackColor = Color.White;
+        var p1 = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        p1.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        p1.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+        var h1 = new Label { Text = "PDF 插入区", AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(2, 0, 0, 3) };
+        p1.Controls.Add(h1, 0, 0);
+        p1.Controls.Add(list, 0, 1);
+        var p2 = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+        p2.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        p2.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+        var h2 = new Label { Text = "日志", AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(2, 0, 0, 3) };
+        p2.Controls.Add(h2, 0, 0);
+        p2.Controls.Add(log, 0, 1);
+        split.Panel1.Padding = new Padding(0, 0, 0, 2);
+        split.Panel2.Padding = new Padding(0, 4, 0, 0);
+        split.Panel1.Controls.Add(p1);
+        split.Panel2.Controls.Add(p2);
+        root.Controls.Add(split, 0, 4);
 
-        start.Text = "开始转换"; start.Left = 560; start.Top = 502; start.Width = 90; start.Height = 26; start.Enabled = false;
-        stop.Text = "停止"; stop.Left = 654; stop.Top = 502; stop.Width = 58; stop.Height = 26; stop.Enabled = false;
+        // 按钮行
+        var btns = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, AutoSize = true, Margin = new Padding(0) };
+        stop.Text = "停止"; stop.Width = 64; stop.Height = 28; stop.Enabled = false;
+        start.Text = "开始转换"; start.Width = 92; start.Height = 28; start.Enabled = false;
+        btns.Controls.Add(stop);
+        btns.Controls.Add(start);
+        root.Controls.Add(btns, 0, 5);
 
-        Controls.AddRange(new Control[] { tip, add, del, clear, force, lblOut, outDir, browse, list, lblPct, bar, status, ver, log, start, stop });
+        Controls.Add(root);
 
         add.Click += delegate { Pick(); };
         del.Click += delegate { foreach (ListViewItem it in new List<ListViewItem>(Items())) list.Items.Remove(it); Sync(); };
@@ -70,6 +138,16 @@ class MainForm : Form
         start.Click += delegate { Run(); };
         stop.Click += delegate { Program.Cancel = true; status.Text = "正在停止…"; };
         FormClosing += delegate { if (running) { Program.Cancel = true; if (worker != null) worker.Join(15000); } };
+        Load += delegate
+        {
+            try
+            {
+                int max = split.Height - split.Panel2MinSize - 6;
+                if (max > split.Panel1MinSize) split.SplitterDistance = Math.Min(Math.Max(split.Panel1MinSize, split.Height * 62 / 100), max);
+            }
+            catch { }
+        };
+
         Program.Log = Append;
         Program.Pct = delegate (int p)
         {
@@ -80,8 +158,6 @@ class MainForm : Form
         Add(initial);
         this.auto = initial != null && initial.Length > 0;
     }
-
-    readonly bool auto;
 
     public static MainForm Current;
 
@@ -95,7 +171,16 @@ class MainForm : Form
     {
         base.OnLoad(e);
         Current = this;
+        try
+        {
+            int need = root.Padding.Horizontal + tools.GetPreferredSize(Size.Empty).Width + 6;
+            int chrome = Size.Width - ClientSize.Width;
+            MinimumSize = new Size(need + chrome, MinimumSize.Height * 3 / 2);
+            Size = new Size(MinimumSize.Width, MinimumSize.Height);
+        }
+        catch { }
         try { AllowDrop = true; } catch (Exception ex) { Append("拖拽不可用: " + ex.Message); }
+        FitCols();
         DragEnter += (s2, e2) => e2.Effect = HasFiles(e2) ? DragDropEffects.Copy : DragDropEffects.None;
         DragDrop += (s2, e2) => Add(paths(e2));
         try { list.AllowDrop = true; } catch { }
@@ -162,7 +247,26 @@ class MainForm : Form
         }));
     }
 
-    static void Dbg(string m) { try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "kxui.txt"), m + "\r\n"); } catch { } }
+    int fitting;
+    void FitCols()
+    {
+        if (fitting > 0 || !IsHandleCreated || IsDisposed) return;
+        fitting++;
+        try
+        {
+            int cw = list.ClientSize.Width;
+            if (cw <= 0) return;
+            int usable = Math.Max(180, cw - SystemInformation.VerticalScrollBarWidth - 8);
+            int w1 = Math.Max(64, usable * 20 / 100);
+            int w0 = usable - w1;
+            if (list.Columns[0].Width != w0 || list.Columns[1].Width != w1)
+            {
+                list.Columns[0].Width = w0;
+                list.Columns[1].Width = w1;
+            }
+        }
+        finally { fitting--; }
+    }
 
     void ShowPct(int filePct)
     {
@@ -211,7 +315,7 @@ class MainForm : Form
             Invoke(new Action(delegate
             {
                 running = false; Sync();
-                if (Program.Cancel) { bar.Value = 0; lblPct.Text = "0%"; }
+                if (Program.Cancel) bar.Value = 0;
                 else bar.Value = ok > 0 ? 100 : 0;
                 Append("结束：成功 " + ok + "，失败 " + bad + "，跳过 " + skip);
                 if (Program.Cancel) status.Text = "已停止";
