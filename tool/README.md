@@ -39,6 +39,10 @@ dist\KXDecrypt.exe --force 书.pdf   覆盖已存在输出
 - `<输出>.part`（原始导出）→ `<输出>.tmp`（qpdf 压缩）→ 全部校验通过才改名，失败即清理。
 - 校验：`qpdf --check`、页数与源一致、`File is not encrypted`、前 5 页文本 ≥ 20 字符。
 
+## 仓库
+
+git 只跟踪源码、补丁源（`edit/`）、工具（`bin/`）、图标与文档；`dist/`、`KXReader/`、`bak/`、书籍 PDF、`node_modules/`、`.venv/` 全在 `.gitignore` 里。
+
 ## 开发
 
 ```bat
