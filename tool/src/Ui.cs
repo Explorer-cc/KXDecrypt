@@ -37,12 +37,11 @@ class MainForm : Form
         root.Dock = DockStyle.Fill;
         root.Padding = new Padding(10, 8, 10, 8);
         root.ColumnCount = 1;
-        root.RowCount = 6;
+        root.RowCount = 5;
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 提示
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 工具行
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 进度行
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 状态行
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f)); // 列表/日志
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 按钮行
 
@@ -63,24 +62,21 @@ class MainForm : Form
         tools.Controls.Add(force); tools.Controls.Add(lblOut); tools.Controls.Add(outDir); tools.Controls.Add(browse);
         root.Controls.Add(tools, 0, 1);
 
-        // 进度行：百分比 + 条
-        var prog = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 2, 0, 2) };
-        prog.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        // 进度行：百分比 | 进度条 | 状态
+        var prog = new TableLayoutPanel { ColumnCount = 3, Width = 620, Height = 22, Anchor = AnchorStyles.Left | AnchorStyles.Top, Margin = new Padding(0, 2, 0, 6) };
+        prog.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 52f));
         prog.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-        lblPct.Text = "0%"; lblPct.Width = 52; lblPct.Height = 18;
+        prog.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 250f));
+        lblPct.Text = "0%"; lblPct.Dock = DockStyle.Fill; lblPct.Height = 18;
         lblPct.Font = new Font("Consolas", 10f, FontStyle.Bold);
-        lblPct.TextAlign = ContentAlignment.MiddleLeft;
-        bar.Anchor = AnchorStyles.Left | AnchorStyles.Right; bar.Height = 16; bar.Maximum = 100; bar.Style = ProgressBarStyle.Continuous; bar.Margin = new Padding(4, 4, 0, 4);
+        lblPct.TextAlign = ContentAlignment.MiddleRight; lblPct.Margin = new Padding(0, 2, 6, 2);
+        bar.Anchor = AnchorStyles.Left | AnchorStyles.Right; bar.Height = 16; bar.Maximum = 100; bar.Style = ProgressBarStyle.Continuous; bar.Margin = new Padding(0, 4, 8, 4);
+        status.Text = "就绪"; status.Dock = DockStyle.Fill; status.AutoEllipsis = true;
+        status.TextAlign = ContentAlignment.MiddleLeft; status.Margin = new Padding(0, 2, 0, 2);
         prog.Controls.Add(lblPct, 0, 0);
         prog.Controls.Add(bar, 1, 0);
+        prog.Controls.Add(status, 2, 0);
         root.Controls.Add(prog, 0, 2);
-
-        // 状态行：状态 + 版本
-        var statRow = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 1, Margin = new Padding(0, 0, 0, 4) };
-        statRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-        status.Text = "就绪"; status.Dock = DockStyle.Fill; status.AutoEllipsis = true;
-        statRow.Controls.Add(status, 0, 0);
-        root.Controls.Add(statRow, 0, 3);
 
         // 列表 / 日志分割
         split.Dock = DockStyle.Fill;
@@ -111,7 +107,7 @@ class MainForm : Form
         split.Panel2.Padding = new Padding(0, 4, 0, 0);
         split.Panel1.Controls.Add(p1);
         split.Panel2.Controls.Add(p2);
-        root.Controls.Add(split, 0, 4);
+        root.Controls.Add(split, 0, 3);
 
         // 按钮行
         var btns = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, AutoSize = true, Margin = new Padding(0) };
@@ -119,7 +115,7 @@ class MainForm : Form
         start.Text = "开始转换"; start.Width = 92; start.Height = 28; start.Enabled = false;
         btns.Controls.Add(stop);
         btns.Controls.Add(start);
-        root.Controls.Add(btns, 0, 5);
+        root.Controls.Add(btns, 0, 4);
 
         Controls.Add(root);
 
