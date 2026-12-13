@@ -4,10 +4,14 @@
 
 ## 使用
 
-便携版在 `dist/`，整目录可拷到任意 Windows 10 1809+/11 x64 机器，不需要安装 KXReader、Python 或 Node。
+两种形态，都无需安装 KXReader、Python 或 Node：
+
+- **单文件**（发布页）：`KXDecrypt-1.0-standalone.exe`。首次运行自动解包到 `%LocalAppData%\KXDecrypt\v1.0`，之后直接启动；删除该目录即卸载。
+- **便携目录**：`dist/` 整目录可拷到任意 Windows 10 1809+/11 x64 机器。
 
 ```
-dist\KXDecrypt.exe                双击打开界面
+KXDecrypt-1.0-standalone.exe      单文件，双击即可
+dist\KXDecrypt.exe                便携目录形态，双击打开界面
 dist\KXDecrypt.exe 书.pdf         命令行：生成 书_decrypted.pdf
 dist\KXDecrypt.exe 书.pdf -o 输出.pdf
 dist\KXDecrypt.exe --force 书.pdf 覆盖已有输出

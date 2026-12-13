@@ -26,6 +26,7 @@ dist\KXDecrypt.exe --force 书.pdf   覆盖已存在输出
 | `bak/` | 原始 `WebPDFJRWorker.js` 与 `app.asar` |
 | `bin/` | 自带 qpdf 与 poppler（只用 pdftotext） |
 | `build.cmd` | 编译并组装 `..\dist`（开发机用；需系统 csc 与 Node） |
+| `build-sfx.ps1` | 由 `dist/` 生成单文件自解包 exe（stub + zip + 尾部索引） |
 | `decrypt_batch.py` | 旧 Python 版批处理，逻辑等价，保留作对照 |
 
 ## 原理
