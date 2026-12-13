@@ -30,7 +30,7 @@ dist\KXDecrypt.exe --force 书.pdf   覆盖已存在输出
 
 ## 原理
 
-`LoadCDRM` 之后对象已在 wasm 内存里解密。经 CDP 以 2 MB 分块回传原始字节，落盘后才逐流压缩（试过整包压缩，实测更慢）。补丁让 worker 遍历间接对象，用 `obj.$$.ptr` 调 `CPDF_StreamAcc::LoadAllData/GetData/GetSize` 取明文流，`GetElement(engine.String(k))/GetString()` 解字典字符串，再重写对象与 xref、去掉 `/Encrypt`；启动器经 CDP 分块取回字节，用 qpdf 重压缩、校验后落盘。解密算法本身不实现，客户端只当解密 oracle。
+`LoadCDRM` 之后对象已在 wasm 内存里解密。worker 的 `getStream` 支持多组调试入口：`p:993` 逐页图形对象、`p:994` 对象级导出（正式用）、`p:995` 固定 wrapper 偏移的旧导出。经 CDP 以 2 MB 分块回传原始字节，落盘后才逐流压缩（试过整包压缩，实测更慢）。补丁让 worker 遍历间接对象，用 `obj.$$.ptr` 调 `CPDF_StreamAcc::LoadAllData/GetData/GetSize` 取明文流，`GetElement(engine.String(k))/GetString()` 解字典字符串，再重写对象与 xref、去掉 `/Encrypt`；启动器经 CDP 分块取回字节，用 qpdf 重压缩、校验后落盘。解密算法本身不实现，客户端只当解密 oracle。
 
 ## 实例与输出策略
 

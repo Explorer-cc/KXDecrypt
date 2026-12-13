@@ -22,6 +22,7 @@ __pycache__/
 /tool/src/*.pdb
 
 # 调试/临时
+/_*
 *.log
 /_pack_test/
 /_*.pdf

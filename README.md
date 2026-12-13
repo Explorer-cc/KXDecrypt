@@ -55,6 +55,12 @@ build.cmd
 
 需要系统 `csc.exe`（.NET Framework）与 Node（重打 asar）。`dist/` 在上一级目录生成。版本号在 `tool/src/AssemblyInfo.cs`。
 
+## 仓库与许可
+
+https://github.com/Explorer-cc/KXDecrypt
+
+代码以 MIT 发布（见 `LICENSE`），自带 qpdf/poppler 与官方客户端的许可见 `THIRD-PARTY.md`。仅用于个人交流学习，不保证与官方行为一致；密钥与权限以科学文库为准。
+
 ## 版本
 
 v1.0。变更记录见 `agents.md` 第 14 节与本仓库提交历史。

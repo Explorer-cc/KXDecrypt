@@ -89,7 +89,7 @@ static class Program
     {
         Console.WriteLine("KXDecrypt " + Ver + "                打开界面");
         Console.WriteLine("KXDecrypt <输入.pdf> [...]    命令行转换");
-        Console.WriteLine("  默认输出 <原名>_decrypted.pdf；-o 指定；--force 覆盖；--kill 一并关掉 KXReader");
+        Console.WriteLine("  默认输出 <原名>_decrypted.pdf；-o 指定；--force 覆盖；--kill 先强制关掉所有 KXReader（默认仅在冲突时关）");
     }
 
     public static string DefaultOut(string src) { return Path.Combine(Path.GetDirectoryName(src), Path.GetFileNameWithoutExtension(src) + "_decrypted.pdf"); }
@@ -129,7 +129,8 @@ static class Program
 
     static void EnsureInstance(string src)
     {
-        if (TryReuse()) { owned = false; return; }
+        if (TryReuse() && !kill) { owned = false; return; }
+        if (kill) { CloseWs(); KillAllAndWait(); }
         if (PortOpen()) KillPort();
 
         bool noted = false;
