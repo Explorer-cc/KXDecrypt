@@ -63,6 +63,6 @@ uv pip install --python .venv/Scripts/python.exe websocket-client pikepdf reques
 
 ## 注意
 
-- 依赖在线接口（`cws-wkreader.sciencereading.cn`）；权限记录 2026-12-26 到期。
+- 依赖在线接口（`cws-wkreader.sciencereading.cn`）；权限记录 2026-12-26 到期。服务不可达时会在 90 秒后报“无法连接授权服务…请检查网络”，不是文档损坏。
 - 输出开头的 `path` 文案、脱字符等 OCR 噪声原样保留，只影响搜索，不影响显示。
 - 打包前杀 KXReader，否则 asar 被文件锁住。

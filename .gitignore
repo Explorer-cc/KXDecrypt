@@ -17,6 +17,10 @@
 /tool/.venv/
 __pycache__/
 
+# 构建产物
+/tool/src/KXDecrypt.exe
+/tool/src/*.pdb
+
 # 调试/临时
 *.log
 /_pack_test/

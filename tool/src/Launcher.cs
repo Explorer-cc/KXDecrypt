@@ -16,7 +16,9 @@ static class Program
 {
     const int Port = 9333;
     const int Chunk = 2 << 20;
-    const string W = "document.querySelectorAll(\"iframe\")[1].contentWindow";
+    static readonly string PICK = "(async()=>{if(!window.__kxpick)window.__kxpick=async()=>{const fs=document.querySelectorAll(\"iframe\");let best=null,bp=0;for(let i=0;i<fs.length;i++){const w=fs[i].contentWindow;if(!w||!w.pdfui)continue;let x=null;try{x=await w.pdfui.getCurrentPDFDoc()}catch(e){}if(!x)continue;let n=0;try{n=x.getPageCount()}catch(e){}if(n>bp){bp=n;best=x}}return best};return await window.__kxpick()})()";
+    static readonly string W = "await " + PICK;
+    static readonly string READY = "(async()=>{const d=await " + PICK + ";if(!d)return \"0|0\";let n=0,sec=0;try{n=d.getPageCount()}catch(e){}try{sec=d.getSecurityType()}catch(e){}return n+\"|\"+sec})()";
     static string Root = AppDomain.CurrentDomain.BaseDirectory;
     static Process App;
     static bool kill;
@@ -32,7 +34,6 @@ static class Program
     static int Main(string[] args)
     {
         try { Console.OutputEncoding = new UTF8Encoding(false); } catch { }
-        DbgOn = Environment.GetEnvironmentVariable("KXD_DEBUG") == "1";
         var inputs = new List<string>(); string outArg = null; bool force = false; bool ui = args.Length == 0;
         for (int i = 0; i < args.Length; i++)
         {
@@ -47,7 +48,6 @@ static class Program
         }
         if (ui)
         {
-            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "kxui.txt"), "Main ui args=" + args.Length + "\r\n"); } catch { }
             Application.EnableVisualStyles();
             Application.OleRequired();
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
@@ -140,12 +140,7 @@ static class Program
                 UseShellExecute = false,
             };
             psi.Arguments = Join("--remote-debugging-port=" + Port, "--remote-allow-origins=*", "--disable-gpu", "--kx-hidden", "--window-position=-32000,-32000", src);
-            if (DbgOn)
-            {
-                psi.RedirectStandardOutput = true; psi.RedirectStandardError = true;
-            }
             App = Process.Start(psi);
-            if (DbgOn) Drain(App);
             owned = true;
 
             if (WaitReady(85)) return;
@@ -163,7 +158,17 @@ static class Program
             }
             KillAllAndWait();
         }
+        if (!NetOk()) throw new Exception("无法连接授权服务 cws-wkreader.sciencereading.cn，请检查网络后重试");
         throw new Exception("KXReader 无法启动，端口或单实例锁被占用");
+    }
+
+    // CDRM 已生效且文档稳定（避开 reopen 前后的空档）
+    static bool Stable()
+    {
+        string q = "(async()=>{const d=" + W + ";try{return d?String(d.getSecurityType()):'0'}catch(e){return '0'}})()";
+        try { if (Eval(q, 20000) != "4") return false; } catch { return false; }
+        Thread.Sleep(900);
+        try { return Eval(q, 20000) == "4"; } catch { return false; }
     }
 
     // 现成调试实例且文档已就绪：借用，结束后不关闭
@@ -175,12 +180,19 @@ static class Program
         try
         {
             Connect(page);
-            int pc;
-            if (int.TryParse(Eval("(async()=>{const W=" + W + ";const x=W&&W.pdfui?await W.pdfui.getCurrentPDFDoc():null;return x?String(x.getPageCount()):'0'})()", 20000), out pc) && pc > 1) return true;
+            var r = Eval(READY, 20000) ?? "";
+            int sp = r.IndexOf('|'), p3;
+            if (sp > 0 && int.TryParse(r.Substring(0, sp), out p3) && p3 > 1) return true;
         }
         catch { }
         CloseWs();
         return false;
+    }
+
+    static bool NetOk()
+    {
+        try { using (var c = new TcpClient()) { c.ConnectAsync("cws-wkreader.sciencereading.cn", 443).Wait(5000); return c.Connected; } }
+        catch { return false; }
     }
 
     static bool PortOpen()
@@ -218,9 +230,15 @@ static class Program
 
     static int Dump(string src, string part)
     {
-        var head = EvalR("(async()=>{const W=" + W + ";const x=await W.pdfui.getCurrentPDFDoc(),a=[];await x.getStream(e=>a.push(e.arrayBuffer),{p:994});const h=JSON.parse(new TextDecoder().decode(a[0]));W.__b=new Blob(a.slice(1));h.pc=x.getPageCount();return JSON.stringify(h)})()", 0);
+        string head = "";
+        for (int i = 0; i < 25; i++)
+        {
+            head = EvalR("(async()=>{const W=" + W + ";if(!W)return '';const x=await W.pdfui.getCurrentPDFDoc();if(!x)return '';const a=[];await x.getStream(e=>a.push(e.arrayBuffer),{p:994});if(!a.length)return '';const h=JSON.parse(new TextDecoder().decode(a[0]));W.__b=new Blob(a.slice(1));h.pc=x.getPageCount();return JSON.stringify(h)})()", 0) ?? "";
+            if (head.Length > 2) break;
+            Thread.Sleep(900);
+        }
         var st = Json.DeserializeObject(head) as Dictionary<string, object>;
-        if (st == null) throw new Exception("导出头部为空");
+        if (st == null) throw new Exception(NetOk() ? "导出头部为空" : "无法连接授权服务 cws-wkreader.sciencereading.cn，请检查网络后重试");
         long len = System.Convert.ToInt64(st["len"]);
         int pages = System.Convert.ToInt32(st["pc"]);
         if (len < 1024) throw new Exception("导出数据为空");
@@ -305,12 +323,17 @@ static class Program
             if (App.HasExited) return false;
             string page;
             try { page = FindPage(); } catch { page = null; }
-            if (page == null) { Dbg("no page"); Thread.Sleep(700); continue; }
-            try { Connect(page); } catch { Dbg("connect fail"); Thread.Sleep(700); continue; }
+            if (page == null) { Thread.Sleep(700); continue; }
+            try { Connect(page); } catch { Thread.Sleep(700); continue; }
             int pc;
-            try { int.TryParse(Eval("(async()=>{const W=" + W + ";const x=W&&W.pdfui?await W.pdfui.getCurrentPDFDoc():null;return x?String(x.getPageCount()):'0'})()", 30000), out pc); } catch { pc = 0; }
-            Dbg("ready pc=" + pc + " page=" + (page != null));
-            if (pc > 1) return true;
+            try
+            {
+                var r = Eval(READY, 30000) ?? "";
+                int sp = r.IndexOf('|'), p2;
+                pc = sp > 0 && int.TryParse(r.Substring(0, sp), out p2) ? p2 : 0;
+            }
+            catch { pc = 0; }
+            if (pc > 1 && Stable()) return true;
             CloseWs();
             Thread.Sleep(400);
         }
@@ -341,18 +364,6 @@ static class Program
         using (var cts = new CancellationTokenSource(10000)) Ws.ConnectAsync(new Uri(url), cts.Token).Wait();
         Call("Runtime.enable", null, 10000);
     }
-
-    public static bool DbgOn;
-    static void Drain(Process p)
-    {
-        var f = new System.IO.FileStream(Path.Combine(Path.GetTempPath(), "kxchild.log"), FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
-        var w = new System.IO.StreamWriter(f) { AutoFlush = true };
-        p.OutputDataReceived += (s, e) => { if (e.Data != null) w.WriteLine(e.Data); };
-        p.ErrorDataReceived += (s, e) => { if (e.Data != null) w.WriteLine(e.Data); };
-        p.BeginOutputReadLine(); p.BeginErrorReadLine();
-    }
-
-    static void Dbg(string m) { if (!DbgOn) return; try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "kxui.txt"), DateTime.Now.ToString("HH:mm:ss.fff ") + m + "\r\n"); } catch { } }
 
     static void CloseWs()
     {

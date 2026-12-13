@@ -1,3 +1,4 @@
+// KXDecrypt 界面：队列、整体进度、日志。
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
