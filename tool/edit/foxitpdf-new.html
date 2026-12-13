@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no">
+<!-- default(white), black, black-translucent -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-touch-fullscreen" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Foxit PDF SDK for Web">
+<meta name="App-Config" content="fullscreen=yes,useHistoryState=no,transition=no">
+<meta name="format-detaction" content="telephone=no,email=no">
+<meta http-equiv="Cache-Control" content="no-siteapp" />
+<meta name="HandheldFriendly" content="true">
+<meta name="MobileOptimized" content="750">
+<meta name="screen-orientation" content="portrait">
+<meta name="x5-orientation" content="portrait">
+<meta name="full-screen" content="yes">
+<meta name="x5-fullscreen" content="true">
+<meta name="browsermode" content="application">
+<meta name="x5-page-mode" content="app">
+<meta name="msapplication-tap-highlight" content="no">
+<meta name="renderer" content="webkit">
+<title>KXReader</title>
+<meta name="description" content="">
+<meta name="author" content="">
+<meta http-equiv="X-UA-Compatible" content="IE=edge" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" href="images/icons/favicon.ico" type="image/x-icon" />
+<link rel="stylesheet" href="lib/UIExtension.css">
+<!-- 外部样式表 -->
+<link rel="stylesheet" href="css/styles.css">
+</head>
+
+<body>
+    <!-- AES加密数据输入 - 可以通过URL参数或服务端设置 -->
+    <input type="hidden" id="AESCode" value="" />
+    
+    <!-- 加载PDF查看器主体内容 -->
+    <div id="pdf-viewer-container"></div>
+    
+    <!-- 版本检查脚本 - 在页面加载时检查更新 -->
+    <!-- <script src="js/version-check.js"></script> -->
+    
+    <!-- 引入 Foxit SDK -->
+    <script src="lib/UIExtension.full.js"></script>
+    
+    <!-- Fragments 配置 -->
+    <script src="js/fragments.js"></script>
+    
+    <!-- 自定义功能模块 -->
+    <script src="js/custom-search.js"></script>
+    <script src="js/custom-bookmark.js"></script>
+    <script src="js/custom-toc-tree.js"></script>
+    
+    <!-- 加载PDF查看器主体HTML -->
+    <script>
+        // 加载PDF查看器主体HTML
+        fetch('pdf-viewer-body.html')
+            .then(response => response.text())
+            .then(html => {
+                document.getElementById('pdf-viewer-container').innerHTML = html;
+            })
+            .then(() => {
+                // HTML加载完成后,加载初始化脚本
+                const script = document.createElement('script');
+                script.src = 'js/pdf-viewer-init.js';
+                document.body.appendChild(script);
+            })
+            .catch(error => console.error('加载PDF查看器失败:', error));
+    </script>
+</body>
+</html>

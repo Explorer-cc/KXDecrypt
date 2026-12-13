@@ -1,0 +1,8 @@
+{
+  "name": "kx-reader",
+  "version": "1.1.3",
+  "description": "科学文库 PDF 桌面查看器",
+  "main": "main.js",
+  "author": "科学文库",
+  "license": "MIT"
+}

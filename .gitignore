@@ -1,0 +1,25 @@
+# 运行产物
+/dist/
+*.part
+*.tmp
+
+# 输入书籍与导出结果
+/*.pdf
+
+# 客户端备份与整包（体积大，按需本地保留）
+/tool/bak/
+/tool/KXReader/
+/KXReader_ForWindows.exe
+/tool/handle64.exe
+
+# 依赖与虚拟环境
+/tool/node_modules/
+/tool/.venv/
+__pycache__/
+
+# 调试/临时
+*.log
+/_pack_test/
+/_*.pdf
+/ui*.png
+/*.qdf

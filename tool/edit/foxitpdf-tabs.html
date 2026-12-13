@@ -1,0 +1,540 @@
+    <!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>KXReader</title>
+	<link rel="stylesheet" href="css/styles.css" />
+	<script src="js/version-check.js"></script>
+</head>
+<body>
+	<div class="viewer-wrap" id="viewer-wrap">
+		<div class="tabs-container" id="tabs-container"></div>
+		<div class="home-screen" id="home-screen" style="display: flex;flex-direction: column;">
+			<div class="home-main">
+				<div class="home-logo"><a href="https://book.sciencereading.cn/" target="_blank" rel="noreferrer"><img src="images/科学出版社LOGO.png" alt="logo" /></a></div>
+				<div class="home-content" id="home-content">
+					<div class="home-upload-shell">
+						<div class="home-drop" id="home-drop">
+							支持.pdf文件,拖拽或打开本地文件
+							<div class="home-actions">
+								<button class="home-upload" id="home-upload-btn">打开本地文件</button>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+			<div class="home-footer">
+				<span class="home-footer-text">版权所有©中国科技出版传媒股份有限公司</span>
+				<span class="home-footer-sep">|</span>
+				<a class="home-footer-link" href="#" id="about-link">关于KXReader</a>
+			</div>
+		</div>
+	</div>
+
+	<div class="about-mask" id="about-modal" style="display:none;">
+		<div class="about-dialog">
+			<button class="about-close" id="about-close" aria-label="关闭"></button>
+			<div class="about-hero">
+                <img class="about-logo" src="images/img_0.png" alt="KXReader logo" />
+				<div class="about-hero-content">
+					<div class="about-title">KXReader</div>
+					<!-- <div class="about-subtitle">科学文库PDF阅读器</div> -->
+                    <div class="about-line"></div>
+                    <div class="about-desc">KXReader是面向科学出版社优质数字图书资源的PDF专用文档阅读器。</div>
+				</div>
+			</div>
+			<div class="about-body">
+				<div class="about-meta">
+					<div class="about-meta-item">
+						<div class="about-meta-label">当前版本</div>
+						<div class="about-meta-value">V1.1.3</div>
+					</div>
+					<!-- <div class="about-meta-item">
+						<div class="about-meta-label">官方网址</div>
+						<div><a href="https://book.sciencereading.cn/" target="_blank" rel="noreferrer">https://book.sciencereading.cn/</a></div>
+					</div> -->
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<script>
+		// 入口：每个 iframe 加载 foxitpdf-new.html
+		const viewerSrc = 'foxitpdf-new.html';
+		const tabs = [{ tabId: 'main', title: '主页', active: true, closable: false }];
+		const DEFAULT_TAB_TOP = 0; // tabs 置顶
+		const DEFAULT_TAB_HEIGHT = 32;
+		const tabWatchers = new Map(); // tabId -> { ro, mo, rafId, resizeHandler }
+		const viewerReady = new Set();
+		const pendingOpens = new Map(); // tabId -> { file, url, title }
+		const hiddenFileInput = document.createElement('input');
+		hiddenFileInput.type = 'file';
+		hiddenFileInput.accept = '.pdf,.PDF,.cpdf,.CPDF,application/pdf,application/x-cpdf';
+		hiddenFileInput.style.display = 'none';
+		hiddenFileInput.addEventListener('change', (evt) => {
+			const file = evt.target.files && evt.target.files[0];
+			if (file) {
+				addTabFromChild({ file, filename: file.name });
+			}
+			// reset for next pick
+			evt.target.value = '';
+		});
+		document.body.appendChild(hiddenFileInput);
+
+		const homeScreen = document.getElementById('home-screen');
+		const homeUploadBtn = document.getElementById('home-upload-btn');
+		const homeDrop = document.getElementById('home-drop');
+		const aboutLink = document.getElementById('about-link');
+		const aboutModal = document.getElementById('about-modal');
+		const aboutClose = document.getElementById('about-close');
+
+		function docTabCount() {
+			return tabs.filter(t => t.tabId !== 'main').length;
+		}
+
+		function showDocLimitModal() {
+			if (document.getElementById('doc-limit-modal')) return;
+			const overlay = document.createElement('div');
+			overlay.id = 'doc-limit-modal';
+			overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;z-index:9999;';
+			const box = document.createElement('div');
+			box.style.cssText = 'background:#fff;border-radius:10px;padding:24px 28px;max-width:360px;width:90%;box-shadow:0 12px 40px rgba(0,0,0,0.18);font-family:PingFang SC,Microsoft YaHei,sans-serif;color:#1f2d3d;';
+			const title = document.createElement('div');
+			title.textContent = '提示';
+			title.style.cssText = 'font-size:18px;font-weight:600;margin-bottom:12px;';
+			const msg = document.createElement('div');
+			msg.textContent = '同时打开文档数达到上限，最多同时打开5个文档，请关闭部分文档后再打开。';
+			msg.style.cssText = 'font-size:14px;line-height:20px;margin-bottom:18px;';
+			const btn = document.createElement('button');
+			btn.textContent = '我知道了';
+			btn.style.cssText = 'padding:10px 18px;border:none;border-radius:6px;background:#2d72d2;color:#fff;font-size:14px;cursor:pointer;';
+			btn.onclick = () => overlay.remove();
+			overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+			box.appendChild(title);
+			box.appendChild(msg);
+			box.appendChild(btn);
+			overlay.appendChild(box);
+			document.body.appendChild(overlay);
+		}
+		// 将文件名标准化为小写，方便匹配已打开的标签
+		function normalizeName(name) {
+			return (name || '').trim().toLowerCase();
+		}
+		// 判断是否需要显示外层标签栏
+		function shouldShowTabs() {
+			if (!tabs.length) return false;
+			if (tabs.length > 1) return true;
+			const t = tabs[0];
+			if (t.closable) return true;
+			return !!(t.title && t.title.trim() && t.title.trim() !== '新标签页');
+		}
+
+		// 根据标签状态显示/隐藏标签栏，并同步主页遮罩
+		function setTabVisibility() {
+			const container = document.getElementById('tabs-container');
+			container.style.display = shouldShowTabs() ? 'flex' : 'none';
+			updateHomeScreen();
+		}
+
+		// 预留：同步标签栏位置（当前仅触发可见性刷新）
+		function applyTabBarPosition() {
+			setTabVisibility();
+		}
+
+		// 预留：尺寸变化时刷新标签栏显示
+		function measureAndPositionTabBar() {
+			setTabVisibility();
+		}
+
+		// 隐藏内层工具栏的标签栏，改用外层标签栏
+		function updateTabBarFromToolbar() {
+			setTabVisibility();
+			return true;
+		}
+
+		// 隐藏子 iframe 内的多标签容器
+		function updateTabBarFromTarget(iframe) {
+			const target = iframe.contentDocument?.getElementById('multiple-tabs-container');
+			if (!target) return false;
+			target.style.visibility = 'hidden';
+			target.style.pointerEvents = 'none';
+			setTabVisibility();
+			return true;
+		}
+
+		// 监听子 iframe 的标签栏变化，保持外层同步
+		function startTabBarWatcher(tabId, iframe) {
+			if (tabWatchers.has(tabId)) return;
+			let attempt = 0;
+			const attach = () => {
+				const target = iframe.contentDocument?.getElementById('multiple-tabs-container');
+				if (!target) {
+					if (attempt < 10) {
+						attempt += 1;
+						setTimeout(attach, 80);
+					}
+					return;
+				}
+				updateTabBarFromTarget(iframe) || measureAndPositionTabBar(iframe) || updateTabBarFromToolbar(iframe);
+				const ro = new ResizeObserver(() => updateTabBarFromTarget(iframe) || measureAndPositionTabBar(iframe) || updateTabBarFromToolbar(iframe));
+				ro.observe(target);
+				const mo = new MutationObserver(() => updateTabBarFromTarget(iframe) || measureAndPositionTabBar(iframe) || updateTabBarFromToolbar(iframe));
+				mo.observe(target, { attributes: true, attributeFilter: ['style', 'class'] });
+				const resizeHandler = () => updateTabBarFromTarget(iframe) || measureAndPositionTabBar(iframe) || updateTabBarFromToolbar(iframe);
+				iframe.contentWindow?.addEventListener('resize', resizeHandler);
+				window.addEventListener('resize', resizeHandler);
+				let rafId = 0;
+				const rafLoop = () => {
+					if (iframe.classList.contains('active')) {
+						updateTabBarFromTarget(iframe) || measureAndPositionTabBar(iframe) || updateTabBarFromToolbar(iframe);
+					}
+					rafId = requestAnimationFrame(rafLoop);
+				};
+				rafId = requestAnimationFrame(rafLoop);
+				tabWatchers.set(tabId, { ro, mo, rafId, resizeHandler });
+			};
+			attach();
+		}
+
+		// 关闭时清理对子 iframe 标签栏的监听
+		function stopTabBarWatcher(tabId, iframe) {
+			const watcher = tabWatchers.get(tabId);
+			if (!watcher) return;
+			watcher.ro?.disconnect();
+			watcher.mo?.disconnect();
+			if (watcher.rafId) cancelAnimationFrame(watcher.rafId);
+			if (watcher.resizeHandler) {
+				iframe?.contentWindow?.removeEventListener('resize', watcher.resizeHandler);
+				window.removeEventListener('resize', watcher.resizeHandler);
+			}
+			tabWatchers.delete(tabId);
+		}
+
+		// 按 tabs 状态渲染外层标签列表
+		function renderTabs() {
+			const container = document.getElementById('tabs-container');
+			container.innerHTML = '';
+			const activeIdx = tabs.findIndex(t => t.active);
+			tabs.forEach((tab, idx) => {
+				const classes = ['tab-item'];
+				if (tab.active) classes.push('active');
+				if (idx === activeIdx - 1) classes.push('before-active');
+				const div = document.createElement('div');
+				if (tab.tabId === 'main') {
+					classes.push('main-tab');
+				}
+				div.className = classes.join(' ');
+				div.dataset.tabId = tab.tabId;
+				const titleSpan = document.createElement('span');
+				titleSpan.className = 'tab-title';
+				titleSpan.textContent = tab.title || '新标签页';
+				if (tab.tabId === 'main') {
+					const icon = document.createElement('span');
+					icon.className = 'tab-icon';
+					div.appendChild(icon);
+				}
+				div.appendChild(titleSpan);
+				if (tab.closable) {
+					const close = document.createElement('span');
+					close.className = 'tab-close';
+					close.textContent = '×';
+					close.onclick = (e) => { e.stopPropagation(); closeTab(tab.tabId); };
+					div.appendChild(close);
+				}
+				div.onclick = () => activateTab(tab.tabId);
+				container.appendChild(div);
+			});
+			const addBtn = document.createElement('div');
+			addBtn.className = 'tab-add';
+			addBtn.textContent = '+';
+			addBtn.title = '打开文档';
+			addBtn.onclick = () => {
+				if (docTabCount() >= 5) {
+					showDocLimitModal();
+					return;
+				}
+				hiddenFileInput.click();
+			};
+			container.appendChild(addBtn);
+			setTabVisibility();
+		}
+
+		// 激活指定标签，切换 iframe 可见性
+		function activateTab(tabId) {
+			tabs.forEach(t => t.active = false);
+			const tab = tabs.find(t => t.tabId === tabId);
+			if (!tab) return;
+			tab.active = true;
+			renderTabs();
+			document.querySelectorAll('iframe[tab-id]').forEach(f => f.classList.remove('active'));
+			const iframe = document.querySelector(`iframe[tab-id="${tabId}"]`);
+			if (iframe) {
+				iframe.classList.add('active');
+				updateTabBarFromToolbar(iframe) || updateTabBarFromTarget(iframe) || measureAndPositionTabBar(iframe);
+			}
+			broadcast({ action: 'update-tabs', tabs });
+			updateHomeScreen();
+		}
+
+		// 关闭指定标签及其 iframe，并激活邻近标签
+		function closeTab(tabId) {
+			const idx = tabs.findIndex(t => t.tabId === tabId);
+			if (idx === -1) return;
+			const wasActive = tabs[idx].active;
+			tabs.splice(idx, 1);
+			const iframe = document.querySelector(`iframe[tab-id="${tabId}"]`);
+			if (iframe) {
+				stopTabBarWatcher(tabId, iframe);
+				iframe.remove();
+			}
+			if (!tabs.length) {
+				tabs.push({ tabId: 'main', title: '新标签页', active: true, closable: false });
+				appendIframe('main');
+			}
+			if (wasActive) {
+				const next = tabs[idx] || tabs[idx - 1] || tabs[0];
+				activateTab(next.tabId);
+			} else {
+				renderTabs();
+			}
+			setTabVisibility();
+			broadcast({ action: 'update-tabs', tabs });
+			updateHomeScreen();
+		}
+
+		// 为标签创建并挂载 viewer iframe
+		function flushPendingOpen(tabId) {
+			if (!viewerReady.has(tabId)) return;
+			const pending = pendingOpens.get(tabId);
+			if (!pending) return;
+			const iframe = document.querySelector(`iframe[tab-id="${tabId}"]`);
+			if (!iframe) return;
+			if (pending.url) {
+				iframe.contentWindow.postMessage({ action: 'open-url-file', url: pending.url, filename: pending.title, tabId }, '*');
+			} else if (pending.file) {
+				iframe.contentWindow.postMessage({ action: 'open-local-file', file: pending.file, filename: pending.title, tabId }, '*');
+			}
+			pendingOpens.delete(tabId);
+		}
+
+		function scheduleOpen(tabId, file, tabTitle) {
+			if (!file) return;
+			pendingOpens.set(tabId, { file: typeof file === 'string' ? null : file, url: typeof file === 'string' ? file : null, title: tabTitle });
+			flushPendingOpen(tabId);
+		}
+
+		function appendIframe(tabId, file, tabTitle) {
+			const wrap = document.getElementById('viewer-wrap');
+			const iframe = document.createElement('iframe');
+			iframe.src = viewerSrc;
+			iframe.setAttribute('tab-id', tabId);
+			iframe.onload = async () => {
+				// 尝试按内层占位计算位置，失败时回退到示例默认值
+				measureAndPositionTabBar(iframe);
+				startTabBarWatcher(tabId, iframe);
+				// 仅当该 tab 仍是预期的激活 tab 时才切换
+				// 避免竞态：若 Electron 文件关联在 main iframe 加载完之前已激活 PDF tab，
+				// 此处无条件 activateTab('main') 会把界面切回主页
+				const tab = tabs.find(t => t.tabId === tabId);
+				if (tab?.active) {
+					activateTab(tabId);
+				}
+				await new Promise(r => setTimeout(r, 80));
+				scheduleOpen(tabId, file, tabTitle);
+			};
+			wrap.appendChild(iframe);
+			setTabVisibility();
+		}
+
+		// 限制文档标签最多 5 个（不含主页），超出则关闭最早的
+		function enforceDocLimit() {
+			while (true) {
+				const docTabs = tabs.filter(t => t.tabId !== 'main');
+				if (docTabs.length <= 5) return;
+				const oldest = docTabs[0];
+				if (!oldest) return;
+				closeTab(oldest.tabId);
+			}
+		}
+
+		// 从子页或本地文件新增标签，避免重复并触发数量限制
+		function addTabFromChild(options) {
+			const { file, url, filename, fromTabId } = options;
+			// Generate unique key: for File use name+size+lastModified, for URL use full URL
+			let fileKey = '';
+			if (url) {
+				fileKey = url;
+			} else if (file) {
+				// 使用文件名+大小+修改时间作为唯一标识，相同文件只打开一个
+				const name = file.name || 'unknown';
+				const size = typeof file.size === 'number' ? file.size : 0;
+				const modified = typeof file.lastModified === 'number' ? file.lastModified : 0;
+				fileKey = name + '__' + size + '__' + modified;
+				console.log('[addTabFromChild] file.name:', name, 'size:', size, 'modified:', modified);
+				console.log('[addTabFromChild] Generated fileKey:', fileKey);
+			}
+			if (fileKey) {
+				console.log('[addTabFromChild] Checking existing tabs, fileKey:', fileKey);
+				console.log('[addTabFromChild] Existing tabs fileKeys:', tabs.map(t => t.fileKey));
+				const existing = tabs.find(t => t.fileKey === fileKey);
+				if (existing) {
+					console.log('[addTabFromChild] Found existing tab, activating:', existing.tabId);
+					activateTab(existing.tabId);
+					return;
+				}
+			}
+			if (docTabCount() >= 5) {
+				showDocLimitModal();
+				return;
+			}
+			const tabId = Math.random().toString(32).slice(2);
+			const title = filename || '新文档';
+			tabs.push({ tabId, title, fileKey, active: false, closable: true });
+			renderTabs();
+			appendIframe(tabId, url || file, title);
+			if (fromTabId) {
+				const source = document.querySelector(`iframe[tab-id="${fromTabId}"]`);
+				source?.contentWindow.postMessage({ action: 'stop-loading', tabId: fromTabId }, '*');
+			}
+			enforceDocLimit();
+			activateTab(tabId);
+		}
+
+		// 向所有 iframe 广播消息
+		function broadcast(msg) {
+			document.querySelectorAll('iframe[tab-id]').forEach(iframe => iframe.contentWindow?.postMessage(msg, '*'));
+		}
+
+		// 根据当前活动标签决定是否展示主页遮罩
+		function updateHomeScreen() {
+			const active = tabs.find(t => t.active);
+			if (!homeScreen) return;
+			const showHome = active && active.tabId === 'main' && !active.fileKey;
+			homeScreen.style.display = showHome ? 'flex' : 'none';
+		}
+
+		aboutLink?.addEventListener('click', (e) => {
+			e.preventDefault();
+			if (aboutModal) aboutModal.style.display = 'flex';
+		});
+
+		aboutClose?.addEventListener('click', () => {
+			if (aboutModal) aboutModal.style.display = 'none';
+		});
+
+		aboutModal?.addEventListener('click', (e) => {
+			if (e.target === aboutModal) {
+				aboutModal.style.display = 'none';
+			}
+		});
+
+		homeUploadBtn?.addEventListener('click', () => {
+			if (docTabCount() >= 5) {
+				showDocLimitModal();
+				return;
+			}
+			hiddenFileInput.click();
+		});
+		// 将实际可拖拽区域扩大到整个主页，视觉高亮仍只作用于 homeDrop
+		homeScreen?.addEventListener('dragover', (e) => {
+			e.preventDefault();
+			homeDrop?.classList.add('dragging');
+		});
+		homeScreen?.addEventListener('dragleave', (e) => {
+			// relatedTarget 仍在 homeScreen 内部时为子元素间移动，不移除高亮
+			if (!homeScreen.contains(e.relatedTarget)) {
+				homeDrop?.classList.remove('dragging');
+			}
+		});
+		homeScreen?.addEventListener('drop', (e) => {
+			e.preventDefault();
+			homeDrop?.classList.remove('dragging');
+			const file = e.dataTransfer?.files?.[0];
+			if (file) {
+				addTabFromChild({ file, filename: file.name });
+			}
+		});
+
+		window.addEventListener('message', e => {
+			const data = e.data;
+			if (!data || typeof data !== 'object') return;
+			switch (data.action) {
+				case 'open-local-file':
+					addTabFromChild({ file: data.file, filename: data.filename, fromTabId: data.tabId });
+					break;
+				case 'open-url-file':
+					addTabFromChild({ url: data.url, filename: data.filename, fromTabId: data.tabId });
+					break;
+				case 'open-file-success': {
+					const tab = tabs.find(t => t.tabId === data.tabId);
+					if (tab) {
+						tab.title = data.fileName || tab.title;
+						// 保留已有的 fileKey，不要用 fileName 覆盖
+						tab.closable = true;
+						renderTabs();
+						setTabVisibility();
+						updateHomeScreen();
+					}
+					break;
+				}
+				case 'viewer-ready': {
+					viewerReady.add(data.tabId);
+					flushPendingOpen(data.tabId);
+					break;
+				}
+				case 'show-about':
+					if (aboutModal) aboutModal.style.display = 'flex';
+					break;
+				case 'active-tab':
+					activateTab(data.tabId);
+					break;
+				case 'close-tab':
+					closeTab(data.tabId);
+					break;
+				case 'active-toolbar-tab':
+					broadcast(data);
+					break;
+			}
+		});
+
+		// 初始化外层标签与主页 iframe
+		function init() {
+			renderTabs();
+			appendIframe('main');
+			updateHomeScreen();
+		}
+
+		init();
+
+		// ── Electron 文件关联支持 ────────────────────────────────────────────
+		// 将 ArrayBuffer + 文件名转换为 File 对象并交给现有的 addTabFromChild 打开
+		function openPdfFromBuffer(buffer, fileName) {
+			try {
+				const blob = new Blob([buffer], { type: 'application/pdf' });
+				const file = new File([blob], fileName, { type: 'application/pdf' });
+				addTabFromChild({ file, filename: fileName });
+			} catch (err) {
+				console.error('[文件关联] 打开 PDF 失败:', err);
+			}
+		}
+
+		if (window.electronAPI) {
+			// 1. 监听 app 运行期间双击 PDF 触发的事件（热启动）
+			window.electronAPI.onOpenPdfFile(({ buffer, fileName }) => {
+				openPdfFromBuffer(buffer, fileName);
+			});
+
+			// 2. 查询冷启动时携带的初始文件（双击 PDF 首次启动 app）
+			window.electronAPI.getInitialFile().then((data) => {
+				if (data && data.buffer && data.fileName) {
+					openPdfFromBuffer(data.buffer, data.fileName);
+				}
+			}).catch((err) => {
+				console.warn('[文件关联] getInitialFile 失败:', err);
+			});
+		}
+		// ────────────────────────────────────────────────────────────────────
+	</script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+<!-- PDF查看器主体内容 -->
+
+<div id="pdf-ui">
+    <template role="pc-layout-template-container">
+        <webpdf small="true">
+            <toolbar name="toolbar" small="true" style="display: flex; justify-content: center;height: 40px;">
+                <paddle>
+                    <group-list name="home-toolbar-group-list" shrink-size="1483">
+                        <group name="home-tab-group-page" retain-count="1">
+                            <hand-ribbon-button small="true"></hand-ribbon-button>
+                        </group>
+                        <group name="home-tab-group-page" retain-count="2">
+                            <!-- <selection-ribbon-dropdown ></selection-ribbon-dropdown> -->
+                            <xbutton @controller="states:SelectTextImageController" name="select-text-image"
+                                icon-class="fv__icon-toolbar-select-text-image" class="fv__ui-toolbar-show-text-button">
+                            </xbutton>
+                            <xbutton @controller="states:SelectAnnotationController" name="select-annotation"
+                                icon-class="fv__icon-toolbar-select-annotation" class="fv__ui-toolbar-show-text-button">
+                            </xbutton>
+                            <!-- <select-text-image-button></select-text-image-button>
+                                    <select-annotation-button></select-annotation-button> -->
+                        </group>
+                        <group name="home-tab-group-zoom" retain-count="3">
+                            <zoom-in-ribbon-button small="true"></zoom-in-ribbon-button>
+                            <zoom-out-ribbon-button small="true"></zoom-out-ribbon-button>
+                            <editable-zoom-dropdown></editable-zoom-dropdown>
+                        </group>
+                        <group name="home-tab-group-nav" retain-count="6">
+                            <open-file-dropdown></open-file-dropdown>
+                            <goto-first-page-button></goto-first-page-button>
+                            <goto-prev-page-button></goto-prev-page-button>
+                            <goto-page-input></goto-page-input>
+                            <goto-next-page-button></goto-next-page-button>
+                            <goto-last-page-button></goto-last-page-button>
+                        </group>
+            
+                        <group name="home-tab-group-page">
+                            <change-color-dropdown small="true"></change-color-dropdown>
+                        </group>
+                        <group name="home-tab-group-page" retain-count="1">
+                            <single-page-ribbon-button></single-page-ribbon-button>
+                            <continuous-page-ribbon-button></continuous-page-ribbon-button>
+                            <facing-page-ribbon-button></facing-page-ribbon-button>
+                            <continuous-facing-page-ribbon-button></continuous-facing-page-ribbon-button>
+                            <h-continuous:h-continuous-ribbon-button></h-continuous:h-continuous-ribbon-button>
+                        </group>
+                        <group name="home-tab-group-page">
+                            <create-note-ribbon-button small="true"></create-note-ribbon-button>
+                        </group>
+                        <group name="home-tab-group-nav" retain-count="6">
+                            <create-underline-button></create-underline-button>
+                            <create-squiggly-button></create-squiggly-button>
+                            <create-strikeout-button></create-strikeout-button>
+                            <create-text-highlight-button></create-text-highlight-button>
+                            <create-caret-button></create-caret-button>
+                            <create-replace-button></create-replace-button>
+            
+                        </group>
+                        <group name="comment-tab-group-text" retain-count="1">
+                            <create-typewriter-button small="true"></create-typewriter-button>
+                            <create-textbox-button></create-textbox-button>
+                            <create-callout-button small="true"></create-callout-button>
+                            <create-area-highlight-button small="true"></create-area-highlight-button>
+                        </group>
+            
+                        <group name="comment-tab-group-pencil" retain-count="3">
+                            <create-pencil-ribbon-button small="true"></create-pencil-ribbon-button>
+                            <eraser-ribbon-button small="true"></eraser-ribbon-button>
+                        </group>
+                        <group name="comment-tab-group-import-export" retain-count="3">
+                            <comment-list:import-comment-ribbon-button small="true"></comment-list:import-comment-ribbon-button>
+                            <comment-list:export-comment-ribbon-dropdown small="true"></comment-list:export-comment-ribbon-dropdown>
+                            <!-- 在此处添加一个自定义按钮，保存注释 -->
+            
+                        </group>
+                        <!-- <group name="home-tab-group-nav">
+                            <download-file-button></download-file-button>
+                        </group> -->
+                    </group-list>
+                </paddle>
+            </toolbar>
+            <!-- 多标签页容器 -->
+            <!-- <div class="fv__ui-multiple-tabs" id="multiple-tabs-container">
+                <div class="tab-item active" data-tab-id="main">
+                    <span class="tab-title"></span>
+                    <span class="tab-close" style="display:none;">×</span>
+                </div>
+            </div> -->
+            <div class="fv__ui-body">
+                <!-- <sidebar> -->
+                    <!-- <bookmark-v2:sidebar-panel title="目录" @tooltip tooltip-title="目录"></bookmark-v2:sidebar-panel> -->
+                     <sidebar name="sidebar">
+                    <!-- 自定义目录面板 - 使用 SDK 树组件 -->
+                    <sidebar-panel name="custom-toc-panel" icon-class="fv__icon-sidebar-bookmark" title="目录" @tooltip tooltip-title="目录">
+                        <custom-toc:custom-toc-tree></custom-toc:custom-toc-tree>
+                    </sidebar-panel>
+
+                    <!-- 增加自定义书签侧边栏面板 -->
+                    <sidebar-panel name="custom-bookmark-panel" icon-class="fv__icon-sidebar-custom-bookmark" title="书签" @tooltip tooltip-title="书签">
+                        <div class="custom-bookmark-container">
+                            <div class="bookmark-list-wrapper">
+                                <div id="custom-bookmark-list" class="bookmark-list">
+                                    <!-- 书签列表将显示在这里 -->
+                                    <div class="bookmark-empty">
+                                        <p>暂无书签</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </sidebar-panel>    
+                    <thumbnail-sidebar-panel @require-modules="thumbnail"></thumbnail-sidebar-panel>
+                    <commentlist-sidebar-panel></commentlist-sidebar-panel>
+                    
+                    <!-- 增加自定义搜索侧边栏面板 -->
+                    <sidebar-panel name="custom-search-panel" icon-class="fv__icon-sidebar-search" title="搜索" @tooltip tooltip-title="搜索">
+                        <div class="custom-search-container">
+                            <div class="search-input-wrapper">
+                                <img src="images/icons/NavBar/搜索2.svg" class="search-icon" alt="搜索图标">
+                                <input 
+                                    type="text" 
+                                    id="custom-search-input" 
+                                    class="search-input" 
+                                    placeholder="请输入搜索内容并回车" 
+                                    autocomplete="off"
+                                    data-1p-ignore
+                                    data-lpignore="true"
+                                    data-form-type="other" />
+                            </div>
+                            <div class="search-options">
+                                <label><input type="checkbox" id="search-whole-word" /> 整词搜索</label>
+                                <label><input type="checkbox" id="search-case-sensitive" /> 区分大小写</label>
+                                
+                            </div>
+                            <div class="search-results-header" id="search-results-header" style="display:none;">
+                                <span class="search-results-count" id="search-results-count">共 0 条结果</span>
+                            </div>
+                            <div id="search-results-container" class="search-results">
+                                <!-- 搜索结果将显示在这里 -->
+                            </div>
+                        </div>
+                    </sidebar-panel>
+                </sidebar>
+                <viewer @zoom-on-pinch @zoom-on-doubletap @zoom-on-wheel @touch-to-scroll></viewer>
+                <sidebar-right min-width="300" max-width="360" name="sidebar-right" @lazy-content="shown">
+                    <sidebar-tabs name="sidebar-right-tabs">
+                        <sidebar-tab-panel name="edit-properties-panel" tab-title="editProperties.tab.format">
+                            <edit-properties:edit-properties name="edit-properties"></edit-properties:edit-properties>
+                        </sidebar-tab-panel>
+                    </sidebar-tabs>
+                </sidebar-right>
+            </div>
+            <template name="template-container">
+                <!-- 文本选择工具栏 -->
+                <text-sel:text-selection-tooltip></text-sel:text-selection-tooltip>
+                <!-- 书签右键菜单 - 必需的，否则打开列表会报错 -->
+                <bookmark-v2:bookmark-contextmenu></bookmark-v2:bookmark-contextmenu>
+            </template>
+        </webpdf>
+    </template>
+    <!-- "重新打开" 界面（文档打开失败 / 全部关闭时显示）：
+         与主页 tab 界面（foxitpdf-tabs.html 的 .home-screen）完全一致 ——
+         同样的 logo + 拖拽区 + 上传按钮 + 版权页脚，复用同一套 home-* CSS。
+         外层 .openfile 承担原 .home-screen 的定位/背景，内层结构与主页逐层对应。 -->
+    <div class="openfile" id="drop-area" style="display: none;">
+        <div class="home-main">
+            <div class="home-logo"><a href="https://book.sciencereading.cn/" target="_blank" rel="noreferrer"><img src="images/科学出版社LOGO.png" alt="logo" /></a></div>
+            <div class="home-content">
+                <div class="home-upload-shell">
+                    <div class="home-drop">
+                        支持.pdf文件,拖拽或打开本地文件
+                        <div class="home-actions">
+                            <label for="file-input" class="home-upload">打开本地文件</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="home-footer">
+            <span class="home-footer-text">版权所有©中国科技出版传媒股份有限公司</span>
+            <span class="home-footer-sep">|</span>
+            <a class="home-footer-link" id="openfile-about-link" href="#">关于KXReader</a>
+        </div>
+        <!-- 文件选择输入：由上方 label[for=file-input] 触发；JS 依赖 id=file-input -->
+        <input id="file-input" type="file" accept=".pdf,.cpdf" style="display:none;" />
+    </div>
+</div>
+
