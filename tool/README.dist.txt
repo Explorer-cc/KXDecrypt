@@ -21,7 +21,7 @@ KXDecrypt — 科学文库 DRM PDF 批量导出
   · 校验项：qpdf 结构检查、页数与源文档一致、未加密、文本可抽取
 
 要求：
-  · 联网（向 cws-wkreader.sciencereading.cn 换取 contentKey）
+  · 联网（向 cws-wkreader.sciencereading.cn 换取 contentKey；服务不可达时会提示检查网络）
   · 目标机 Windows 10 1809+ / 11（.NET Framework 4.8 系统内置）
 
 注意：

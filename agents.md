@@ -129,8 +129,8 @@ powershell -NoProfile -Command "Start-Process -FilePath 'E:\Desktop\KX\_tmp\KXRe
 curl http://127.0.0.1:9333/json/list
 ```
 
-- 页面有 2 个同源 iframe：`[0]` 主页，`[1]` 文档查看器。
-- 文档对象：`iframe[1].contentWindow.pdfui.getCurrentPDFDoc()`，`id=pdf_doc_unique_...`，`getPageCount()==200`，`getSecurityType()==4`。
+- 页面有 2 个同源 iframe；**顺序不固定**（书签 tab 可能排在主页前）。最终版用 `__kxpick` 遍历所有含 `pdfui` 的 iframe 取页数最大者并缓存，不再写死下标。
+- 文档对象：`getCurrentPDFDoc()`，`id=pdf_doc_unique_...`，`getPageCount()==200`，`getSecurityType()==4`（4 = CDRM 已生效，就绪判定用）。
 - 应用自动打开失败时，可手工两步：先 `openPDFByFile(file)`，catch 错误后取 key，再 `reopenPDFDoc(e.pdfDoc,{cdrm:{...}})`。
 - CDP 辅助脚本：`_tmp/cdp.js`、`_tmp/cdp2.js`（Runtime.evaluate + awaitPromise），`_tmp/one2.js`（单页渲染），`_tmp/dump_pages.js`（批量渲染），`_tmp/dump_text.js`、`_tmp/dump_rects.js`。
 
@@ -319,7 +319,7 @@ const rs = await p.getTextRectsAtRect({left:0,bottom:0,right:479,top:678});
 ### 12.2 重建与校验
 
 - 对象按号重写：非流对象用解析器重发射（引用/名字/数字保留原文，字符串换成解密值）；流对象换明文、改 `/Length`、去 `/Filter`；xref 重算，trailer 去掉 `/Encrypt`。
-- 结果：`fixed.pdf` 165 MB（明文未压缩）→ `qpdf --recompress-flate --object-streams=generate` → 55.7 MB；加 dc:title/creator 后写入 `认识数学3_decrypted.pdf`。
+- 结果：`fixed.pdf` 165 MB（明文未压缩）→ `qpdf --recompress-flate --compression-level=6 --object-streams=generate` → 55.7 MB（级别 9 更小更慢，现行 6）；加 dc:title/creator 后写入 `认识数学3_decrypted.pdf`。
 - 校验：`qpdf --check` 无错；`pdfinfo` 200 页、未加密；200 页全部 `pdftoppm` 成功；`pdftotext` 348,175 B；MuPDF 第 50 页字体与文本正常，逐页渲染一致。
 
 ### 12.3 数据模型细节（写代码前必须知道）
@@ -353,7 +353,7 @@ const rs = await p.getTextRectsAtRect({left:0,bottom:0,right:479,top:678});
 - `GetEmbeddedFontData()` 只返回字体名字符串数组，没有字节。
 - 字符串解密后注意括号/反斜杠转义；二进制用 3 位八进制。
 - 校验顺序：先 `qpdf --check`，再 `pdfinfo` 页数/加密位，再 `pdftoppm` 全页，再 `pdftotext`/PDFium 字符框；poppler 缺 `Adobe-GB1` CMap 会报 “Missing language pack”，属提示，MuPDF/PDFium 正常。
-- 输出先用未压缩明文流（便于核对），最后 `qpdf --recompress-flate --object-streams=generate` 压回 55.7 MB；不要反过来。
+- 传输用 2 MB 分块直传（试过 worker 内 `deflate-raw` 整包压缩，实测更慢已回退）；落盘后再 qpdf 逐流压缩。输出先用未压缩明文流（便于核对），最后 `qpdf --recompress-flate --object-streams=generate` 压回 55.7 MB；不要反过来。
 
 ## 13. 脚本化批量工具（tool/）
 
@@ -368,8 +368,8 @@ const rs = await p.getTextRectsAtRect({left:0,bottom:0,right:479,top:678});
 ## 9. 限制
 
 - 解密依赖 `cws-wkreader.sciencereading.cn` 在线可访问；权限记录 2026-12-26 到期，接口若收紧（登录/设备绑定）需重取 token 或逆向 `LoadCDRM` 包络。
-- 输出是栅格，不是原始矢量；600 DPI 是视觉折中。
-- 文本层来自 OCR，有错字；不可见。
+- （历史）§5/§7 的栅格页 + 198 页隐形文本方案已被 §12 的对象级解密取代；栅格只用于显示列表重建实验。
+- 现行输出是原字体、原内容流，文本层来自原书 OCR，含错字，与视觉无关。
 - 本记录只覆盖该文件与该版本客户端（1.1.3 / GSDK 2025.2.0.16160）。
 
 ## 14. 便携 EXE（KXDecrypt，最终形态）

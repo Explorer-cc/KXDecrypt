@@ -22,7 +22,7 @@ class MainForm : Form
 
     public MainForm(string[] initial)
     {
-        Text = "KXDecrypt — DRM PDF 导出";
+        Text = "KXDecrypt " + Program.Ver + " — DRM PDF 导出";
         ClientSize = new Size(724, 536);
         MinimumSize = new Size(600, 420);
         StartPosition = FormStartPosition.CenterScreen;
@@ -48,6 +48,7 @@ class MainForm : Form
         lblPct.Text = "0%"; lblPct.Font = new Font("Consolas", 10f, FontStyle.Bold); lblPct.TextAlign = ContentAlignment.MiddleLeft;
         bar.Left = 78; bar.Top = 296; bar.Width = 634; bar.Height = 16; bar.Maximum = 100; bar.Style = ProgressBarStyle.Continuous;
         status.Left = 12; status.Top = 316; status.Width = 500; status.Height = 18; status.Text = "就绪";
+        var ver = new Label { Text = Program.Ver, Left = 676, Top = 316, Width = 36, Height = 18, ForeColor = Color.Gray, TextAlign = ContentAlignment.MiddleRight };
 
         log.Left = 12; log.Top = 338; log.Width = 700; log.Height = 156;
         log.Multiline = true; log.ReadOnly = true; log.ScrollBars = ScrollBars.Vertical;
@@ -56,7 +57,7 @@ class MainForm : Form
         start.Text = "开始转换"; start.Left = 560; start.Top = 502; start.Width = 90; start.Height = 26; start.Enabled = false;
         stop.Text = "停止"; stop.Left = 654; stop.Top = 502; stop.Width = 58; stop.Height = 26; stop.Enabled = false;
 
-        Controls.AddRange(new Control[] { tip, add, del, clear, force, lblOut, outDir, browse, list, lblPct, bar, status, log, start, stop });
+        Controls.AddRange(new Control[] { tip, add, del, clear, force, lblOut, outDir, browse, list, lblPct, bar, status, ver, log, start, stop });
 
         add.Click += delegate { Pick(); };
         del.Click += delegate { foreach (ListViewItem it in new List<ListViewItem>(Items())) list.Items.Remove(it); Sync(); };

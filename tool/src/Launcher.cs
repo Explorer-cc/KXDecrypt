@@ -14,11 +14,12 @@ using System.Windows.Forms;
 
 static class Program
 {
+    public const string Ver = "v1.0";
     const int Port = 9333;
     const int Chunk = 2 << 20;
-    static readonly string PICK = "(async()=>{if(!window.__kxpick)window.__kxpick=async()=>{const fs=document.querySelectorAll(\"iframe\");let best=null,bp=0;for(let i=0;i<fs.length;i++){const w=fs[i].contentWindow;if(!w||!w.pdfui)continue;let x=null;try{x=await w.pdfui.getCurrentPDFDoc()}catch(e){}if(!x)continue;let n=0;try{n=x.getPageCount()}catch(e){}if(n>bp){bp=n;best=x}}return best};return await window.__kxpick()})()";
-    static readonly string W = "await " + PICK;
-    static readonly string READY = "(async()=>{const d=await " + PICK + ";if(!d)return \"0|0\";let n=0,sec=0;try{n=d.getPageCount()}catch(e){}try{sec=d.getSecurityType()}catch(e){}return n+\"|\"+sec})()";
+    static readonly string PICK = "(async()=>{const fs=document.querySelectorAll(\"iframe\");let best=null,bp=0;for(let i=0;i<fs.length;i++){const w=fs[i].contentWindow;if(!w||!w.pdfui)continue;let x=null;try{x=await w.pdfui.getCurrentPDFDoc()}catch(e){}if(!x)continue;let n=0;try{n=x.getPageCount()}catch(e){}if(n>bp){bp=n;best=w.pdfui}}return best})()";
+    static readonly string W = "(await " + PICK + ")";
+    static readonly string READY = "(async()=>{const U=await " + PICK + ";const d=U?await U.getCurrentPDFDoc():null;if(!d)return \"0|0\";let n=0,sec=0;try{n=d.getPageCount()}catch(e){}try{sec=await d.getSecurityType()}catch(e){}return n+\"|\"+sec})()";
     static string Root = AppDomain.CurrentDomain.BaseDirectory;
     static Process App;
     static bool kill;
@@ -86,7 +87,7 @@ static class Program
 
     static void Usage()
     {
-        Console.WriteLine("KXDecrypt                     打开界面");
+        Console.WriteLine("KXDecrypt " + Ver + "                打开界面");
         Console.WriteLine("KXDecrypt <输入.pdf> [...]    命令行转换");
         Console.WriteLine("  默认输出 <原名>_decrypted.pdf；-o 指定；--force 覆盖；--kill 一并关掉 KXReader");
     }
@@ -165,7 +166,7 @@ static class Program
     // CDRM 已生效且文档稳定（避开 reopen 前后的空档）
     static bool Stable()
     {
-        string q = "(async()=>{const d=" + W + ";try{return d?String(d.getSecurityType()):'0'}catch(e){return '0'}})()";
+        string q = "(async()=>{const U=" + W + ";try{const d=U?await U.getCurrentPDFDoc():null;return d?String(await d.getSecurityType()):'0'}catch(e){return '0'}})()";
         try { if (Eval(q, 20000) != "4") return false; } catch { return false; }
         Thread.Sleep(900);
         try { return Eval(q, 20000) == "4"; } catch { return false; }
@@ -233,7 +234,7 @@ static class Program
         string head = "";
         for (int i = 0; i < 25; i++)
         {
-            head = EvalR("(async()=>{const W=" + W + ";if(!W)return '';const x=await W.pdfui.getCurrentPDFDoc();if(!x)return '';const a=[];await x.getStream(e=>a.push(e.arrayBuffer),{p:994});if(!a.length)return '';const h=JSON.parse(new TextDecoder().decode(a[0]));W.__b=new Blob(a.slice(1));h.pc=x.getPageCount();return JSON.stringify(h)})()", 0) ?? "";
+            head = EvalR("(async()=>{const W=" + W + ";if(!W)return '';const x=await W.getCurrentPDFDoc();if(!x)return '';const a=[];await x.getStream(e=>a.push(e.arrayBuffer),{p:994});if(!a.length)return '';const h=JSON.parse(new TextDecoder().decode(a[0]));window.__kxb=new Blob(a.slice(1));h.pc=x.getPageCount();return JSON.stringify(h)})()", 0) ?? "";
             if (head.Length > 2) break;
             Thread.Sleep(900);
         }
@@ -252,14 +253,14 @@ static class Program
             {
                 if (Cancel) throw new OperationCanceledException();
                 long end = Math.Min(off + Chunk, len);
-                string expr = "(async()=>{const b=new Uint8Array(await " + W + ".__b.slice(" + off + "," + end + ").arrayBuffer());let s=\"\";for(let j=0;j<b.length;j+=32768)s+=String.fromCharCode.apply(null,b.subarray(j,j+32768));return btoa(s)})()";
+                string expr = "(async()=>{const b=new Uint8Array(await window.__kxb.slice(" + off + "," + end + ").arrayBuffer());let s=\"\";for(let j=0;j<b.length;j+=32768)s+=String.fromCharCode.apply(null,b.subarray(j,j+32768));return btoa(s)})()";
                 byte[] buf = System.Convert.FromBase64String(EvalR(expr, 0));
                 f.Write(buf, 0, buf.Length);
                 Pct(5 + (int)((off + buf.Length) * 85 / len));
             }
+            if (f.Length != len) throw new Exception("数据长度不符");
         }
-        Pct(90);
-        if (new FileInfo(part).Length != len) throw new Exception("数据长度不符");
+        Pct(90);        Pct(90);
         return pages;
     }
 
@@ -285,7 +286,7 @@ static class Program
         string err;
         try
         {
-            if (RunQpdf(new[] { "--recompress-flate", "--compression-level=9", "--object-streams=generate", "--compress-streams=y", part, tmp }, 1800000, out err) != 0)
+            if (RunQpdf(new[] { "--recompress-flate", "--compression-level=6", "--object-streams=generate", "--compress-streams=y", part, tmp }, 1800000, out err) != 0)
                 throw new Exception("qpdf 压缩失败: " + Clip(err));
         }
         finally { stop[0] = true; watcher.Join(1000); }

@@ -8,7 +8,7 @@ set DIST=..\dist
 
 taskkill /F /IM KXReader.exe >nul 2>&1
 
-"%CSC%" /nologo /win32icon:"%~dp0src\app.ico" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /optimize+ /target:winexe /out:"%~dp0src\KXDecrypt.exe" "%~dp0src\Launcher.cs" "%~dp0src\Ui.cs"
+"%CSC%" /nologo /win32icon:"%~dp0src\app.ico" /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /optimize+ /target:winexe /out:"%~dp0src\KXDecrypt.exe" "%~dp0src\Launcher.cs" "%~dp0src\Ui.cs" "%~dp0src\AssemblyInfo.cs"
 if errorlevel 1 goto :fail
 
 if not exist "%DIST%" mkdir "%DIST%"
