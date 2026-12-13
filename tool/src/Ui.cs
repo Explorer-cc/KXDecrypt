@@ -35,19 +35,30 @@ class MainForm : Form
         Font = new Font("Microsoft YaHei UI", 9f);
 
         root.Dock = DockStyle.Fill;
-        root.Padding = new Padding(10, 8, 10, 8);
+        root.Padding = new Padding(10, 14, 10, 8);
         root.ColumnCount = 1;
-        root.RowCount = 5;
+        root.RowCount = 7;
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 提示
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 说明
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 提示 A
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 提示 B
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 工具行
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 进度行
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f)); // 列表/日志
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 按钮行
 
-        var tip = new Label { Text = "把 PDF 拖进窗口，或点“添加文件”。文件默认存放在原文件目录下。", Dock = DockStyle.Fill, AutoEllipsis = true };
-        tip.Margin = new Padding(0, 0, 0, 6);
-        root.Controls.Add(tip, 0, 0);
+        var intro = new LinkLabel { Dock = DockStyle.Fill, AutoEllipsis = true, Margin = new Padding(0, 0, 0, 2) };
+        intro.Text = "本自研工具可用于 科学文库 加密 PDF 文件的解密，仅用于个人交流学习使用。";
+        intro.LinkArea = new LinkArea(9, 4);
+        intro.LinkClicked += delegate { try { System.Diagnostics.Process.Start("https://book.sciencereading.cn"); } catch { } };
+        root.Controls.Add(intro, 0, 0);
+
+        var tipA = new Label { Text = "把 PDF 拖进窗口，或点击「添加文件」，然后点击「开始转换」即可解密科学文库 PDF。", Dock = DockStyle.Fill, AutoSize = false, Height = 20 };
+        tipA.Margin = new Padding(0, 0, 0, 3);
+        root.Controls.Add(tipA, 0, 1);
+        var tipB = new Label { Text = "文件默认存放在原文件目录下。", Dock = DockStyle.Fill, AutoSize = false, Height = 20 };
+        tipB.Margin = new Padding(0, 0, 0, 8);
+        root.Controls.Add(tipB, 0, 2);
 
         // 工具行：可换行，窄窗时自动折行
         tools.Dock = DockStyle.Fill; tools.AutoSize = true; tools.WrapContents = false; tools.Margin = new Padding(0, 0, 0, 6);
@@ -60,7 +71,7 @@ class MainForm : Form
         browse.Text = "…"; browse.Width = 34; browse.Margin = new Padding(4, 3, 0, 3);
         tools.Controls.Add(add); tools.Controls.Add(del); tools.Controls.Add(clear);
         tools.Controls.Add(force); tools.Controls.Add(lblOut); tools.Controls.Add(outDir); tools.Controls.Add(browse);
-        root.Controls.Add(tools, 0, 1);
+        root.Controls.Add(tools, 0, 3);
 
         // 进度行：百分比 | 进度条 | 状态
         var prog = new TableLayoutPanel { ColumnCount = 3, Width = 620, Height = 22, Anchor = AnchorStyles.Left | AnchorStyles.Top, Margin = new Padding(0, 2, 0, 6) };
@@ -76,7 +87,7 @@ class MainForm : Form
         prog.Controls.Add(lblPct, 0, 0);
         prog.Controls.Add(bar, 1, 0);
         prog.Controls.Add(status, 2, 0);
-        root.Controls.Add(prog, 0, 2);
+        root.Controls.Add(prog, 0, 4);
 
         // 列表 / 日志分割
         split.Dock = DockStyle.Fill;
@@ -107,7 +118,7 @@ class MainForm : Form
         split.Panel2.Padding = new Padding(0, 4, 0, 0);
         split.Panel1.Controls.Add(p1);
         split.Panel2.Controls.Add(p2);
-        root.Controls.Add(split, 0, 3);
+        root.Controls.Add(split, 0, 5);
 
         // 按钮行
         var btns = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, WrapContents = false, AutoSize = true, Margin = new Padding(0) };
@@ -115,7 +126,7 @@ class MainForm : Form
         start.Text = "开始转换"; start.Width = 92; start.Height = 28; start.Enabled = false;
         btns.Controls.Add(stop);
         btns.Controls.Add(start);
-        root.Controls.Add(btns, 0, 4);
+        root.Controls.Add(btns, 0, 6);
 
         Controls.Add(root);
 
