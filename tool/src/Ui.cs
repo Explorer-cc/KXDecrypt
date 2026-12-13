@@ -15,7 +15,6 @@ class MainForm : Form
     readonly TextBox outDir = new TextBox();
     readonly Label status = new Label();
     readonly Label lblPct = new Label();
-    readonly Label ver = new Label();
     readonly CheckBox force = new CheckBox();
     readonly Button start = new Button(), stop = new Button(), add = new Button(), del = new Button(), clear = new Button(), browse = new Button();
     readonly ProgressBar bar = new ProgressBar();
@@ -47,7 +46,7 @@ class MainForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100f)); // 列表/日志
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));   // 按钮行
 
-        var tip = new Label { Text = "把 PDF 拖进窗口，或点“添加文件”。输出默认在源文件旁。", Dock = DockStyle.Fill, AutoEllipsis = true };
+        var tip = new Label { Text = "把 PDF 拖进窗口，或点“添加文件”。文件默认存放在原文件目录下。", Dock = DockStyle.Fill, AutoEllipsis = true };
         tip.Margin = new Padding(0, 0, 0, 6);
         root.Controls.Add(tip, 0, 0);
 
@@ -77,13 +76,10 @@ class MainForm : Form
         root.Controls.Add(prog, 0, 2);
 
         // 状态行：状态 + 版本
-        var statRow = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 0, 0, 4) };
+        var statRow = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 1, Margin = new Padding(0, 0, 0, 4) };
         statRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-        statRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         status.Text = "就绪"; status.Dock = DockStyle.Fill; status.AutoEllipsis = true;
-        ver.Text = Program.Ver; ver.AutoSize = true; ver.ForeColor = Color.Gray; ver.Anchor = AnchorStyles.Right;
         statRow.Controls.Add(status, 0, 0);
-        statRow.Controls.Add(ver, 1, 0);
         root.Controls.Add(statRow, 0, 3);
 
         // 列表 / 日志分割
